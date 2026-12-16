@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean Markdown Prose Formatting */
+.prose-lattice {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.prose-lattice > *:first-child {
+  margin-top: 0;
+}
+
+.prose-lattice > *:last-child {
+  margin-bottom: 0;
+}
+
+.prose-lattice p {
+  margin-bottom: 0.75rem;
+}
+
+.prose-lattice h1,
+.prose-lattice h2,
+.prose-lattice h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.01em;
+}
+
+.prose-lattice h1 { font-size: 1.25rem; }
+.prose-lattice h2 { font-size: 1.1rem; }
+.prose-lattice h3 { font-size: 0.975rem; }
+
+.prose-lattice ul,
+.prose-lattice ol {
+  margin-bottom: 0.75rem;
+  padding-left: 1.35rem;
+}
+
+.prose-lattice ul { list-style-type: disc; }
+.prose-lattice ol { list-style-type: decimal; }
+
+.prose-lattice li {
+  margin-bottom: 0.25rem;
+}
+
+.prose-lattice pre {
+  margin: 0.85rem 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  background-color: #18181b;
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prose-lattice :not(pre) > code {
+  font-size: 0.825em;
+  padding: 0.125rem 0.35rem;
+  border-radius: 0.25rem;
+  background-color: rgba(113, 113, 122, 0.14);
+}
+
+.prose-lattice table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 0.875rem;
+}
+
+.prose-lattice th,
+.prose-lattice td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgba(113, 113, 122, 0.2);
+  text-align: left;
+}
+
+.prose-lattice th {
+  font-weight: 600;
+}
+
+.prose-lattice blockquote {
+  padding: 0.5rem 0.875rem;
+  margin: 0.75rem 0;
+  border: 1px solid rgba(113, 113, 122, 0.2);
+  border-radius: 0.5rem;
+  opacity: 0.9;
+}

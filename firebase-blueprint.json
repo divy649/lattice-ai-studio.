@@ -1,0 +1,406 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account, subscription tier, role, and daily run usage.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Verified account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "User profile avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"],
+          "description": "Access role; only bootstrapped owner email may hold owner."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro", "studio", "owner_unlimited"],
+          "description": "Active subscription tier."
+        },
+        "dailyLimit": {
+          "type": "integer",
+          "description": "Daily AI run allowance for this tier."
+        },
+        "runsUsedToday": {
+          "type": "integer",
+          "description": "Number of AI runs consumed on lastResetDate."
+        },
+        "lastResetDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "UTC date string YYYY-MM-DD for daily usage reset."
+        },
+        "preferredEngine": {
+          "type": "string",
+          "enum": ["gemini", "chatgpt", "claude", "consensus"],
+          "description": "Default AI engine preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "role",
+        "plan",
+        "dailyLimit",
+        "runsUsedToday",
+        "lastResetDate",
+        "preferredEngine",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "User multi-engine chat or arena session metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["chat", "arena"]
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["gemini", "chatgpt", "claude", "consensus"]
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "mode",
+        "engine",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual prompt or AI engine response stored under a conversation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["gemini", "chatgpt", "claude", "consensus", "user"]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 40000
+        },
+        "hasAttachment": {
+          "type": "boolean"
+        },
+        "sourcesCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "userId",
+        "role",
+        "engine",
+        "content",
+        "hasAttachment",
+        "sourcesCount",
+        "createdAt"
+      ]
+    },
+    "ToolRun": {
+      "title": "ToolRun",
+      "description": "Saved execution record from one of the specialized AI Apps.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appId": {
+          "type": "string",
+          "enum": [
+            "code-architect",
+            "deep-researcher",
+            "vision-analyst",
+            "editorial-studio",
+            "data-structurer",
+            "prompt-optimizer"
+          ]
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["gemini", "chatgpt", "claude", "consensus"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "promptSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "output": {
+          "type": "string",
+          "maxLength": 40000
+        },
+        "starred": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "appId",
+        "engine",
+        "title",
+        "promptSummary",
+        "output",
+        "starred",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UpgradeOrder": {
+      "title": "UpgradeOrder",
+      "description": "Paid plan upgrade checkout order awaiting or verified by Owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "requestedPlan": {
+          "type": "string",
+          "enum": ["pro", "studio"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "amountUsd": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "declined"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "userName",
+        "requestedPlan",
+        "billingCycle",
+        "amountUsd",
+        "status",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PricingPlan": {
+      "title": "PricingPlan",
+      "description": "Publicly readable subscription tier definition manageable by the Owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "monthlyPriceUsd": {
+          "type": "number"
+        },
+        "annualPriceUsd": {
+          "type": "number"
+        },
+        "dailyRunLimit": {
+          "type": "integer"
+        },
+        "arenaEnabled": {
+          "type": "boolean"
+        },
+        "webGroundingEnabled": {
+          "type": "boolean"
+        },
+        "ttsEnabled": {
+          "type": "boolean"
+        },
+        "allAppsEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "tagline",
+        "monthlyPriceUsd",
+        "annualPriceUsd",
+        "dailyRunLimit",
+        "arenaEnabled",
+        "webGroundingEnabled",
+        "ttsEnabled",
+        "allAppsEnabled",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account profiles with PII and plan quota state."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User chat and multi-model arena conversations."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable messages belonging to a user's conversation."
+    },
+    "/toolRuns/{runId}": {
+      "schema": { "$ref": "#/entities/ToolRun" },
+      "description": "Saved AI app outputs created by authenticated users."
+    },
+    "/upgradeOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/UpgradeOrder" },
+      "description": "Subscription checkout orders submitted by users and managed by Owner."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/PricingPlan" },
+      "description": "Public pricing tier definitions editable exclusively by the Owner."
+    }
+  }
+}

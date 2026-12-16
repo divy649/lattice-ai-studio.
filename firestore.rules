@@ -1,0 +1,400 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Security Primitives
+    // -------------------------------------------------------------------------
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'divyakothari140@gmail.com';
+    }
+
+    function isOwnerAdmin() {
+      return isOwnerEmail();
+    }
+
+    function isOwnerDoc(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function pad2(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    function currentUtcDateStr() {
+      return string(request.time.year()) + '-' + pad2(request.time.month()) + '-' + pad2(request.time.day());
+    }
+
+    function currentUtcMonthStartStr() {
+      return string(request.time.year()) + '-' + pad2(request.time.month()) + '-01';
+    }
+
+    function expectedPeriodResetDate(plan) {
+      return plan in ['pro', 'studio'] ? currentUtcMonthStartStr() : currentUtcDateStr();
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'plan',
+          'dailyLimit', 'runsUsedToday', 'lastResetDate', 'preferredEngine',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'plan',
+          'dailyLimit', 'runsUsedToday', 'lastResetDate', 'preferredEngine',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() <= 256
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.role in ['owner', 'member']
+        && data.plan in ['free', 'pro', 'studio', 'owner_unlimited']
+        && data.dailyLimit is int && data.dailyLimit >= 0 && data.dailyLimit <= 1000000
+        && data.runsUsedToday is int && data.runsUsedToday >= 0 && data.runsUsedToday <= 1000000
+        && data.lastResetDate is string && data.lastResetDate.size() == 10 && data.lastResetDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.preferredEngine in ['gemini', 'chatgpt', 'claude', 'consensus']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'mode', 'engine', 'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'mode', 'engine', 'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.mode in ['chat', 'arena']
+        && data.engine in ['gemini', 'chatgpt', 'claude', 'consensus']
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, conversationId) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'userId', 'role', 'engine', 'content', 'hasAttachment', 'sourcesCount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'conversationId', 'userId', 'role', 'engine', 'content', 'hasAttachment', 'sourcesCount', 'createdAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.conversationId is string && data.conversationId == conversationId && data.conversationId.size() <= 128
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.role in ['user', 'assistant']
+        && data.engine in ['gemini', 'chatgpt', 'claude', 'consensus', 'user']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 40000
+        && data.hasAttachment is bool
+        && data.sourcesCount is int && data.sourcesCount >= 0 && data.sourcesCount <= 20
+        && data.createdAt is timestamp;
+    }
+
+    function isValidToolRun(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'appId', 'engine', 'title', 'promptSummary', 'output', 'starred', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'appId', 'engine', 'title', 'promptSummary', 'output', 'starred', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.appId in ['code-architect', 'deep-researcher', 'vision-analyst', 'editorial-studio', 'data-structurer', 'prompt-optimizer']
+        && data.engine in ['gemini', 'chatgpt', 'claude', 'consensus']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.promptSummary is string && data.promptSummary.size() <= 1000
+        && data.output is string && data.output.size() >= 1 && data.output.size() <= 40000
+        && data.starred is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUpgradeOrder(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'userName', 'requestedPlan', 'billingCycle', 'amountUsd', 'status', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'requestedPlan', 'billingCycle', 'amountUsd', 'status', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userEmail is string && data.userEmail.size() <= 256
+        && data.userName is string && data.userName.size() <= 120
+        && data.requestedPlan in ['pro', 'studio']
+        && data.billingCycle in ['monthly', 'annual']
+        && (data.amountUsd is int || data.amountUsd is float) && data.amountUsd > 0 && data.amountUsd <= 200000
+        && data.status in ['pending', 'approved', 'declined']
+        && data.note is string && data.note.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPricingPlan(data, planId) {
+      return data.keys().hasAll([
+          'id', 'name', 'tagline', 'monthlyPriceUsd', 'annualPriceUsd',
+          'dailyRunLimit', 'arenaEnabled', 'webGroundingEnabled', 'ttsEnabled',
+          'allAppsEnabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'tagline', 'monthlyPriceUsd', 'annualPriceUsd',
+          'dailyRunLimit', 'arenaEnabled', 'webGroundingEnabled', 'ttsEnabled',
+          'allAppsEnabled', 'updatedAt'
+        ])
+        && data.id is string && data.id == planId && data.id.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.tagline is string && data.tagline.size() <= 160
+        && (data.monthlyPriceUsd is int || data.monthlyPriceUsd is float) && data.monthlyPriceUsd >= 0 && data.monthlyPriceUsd <= 50000
+        && (data.annualPriceUsd is int || data.annualPriceUsd is float) && data.annualPriceUsd >= 0 && data.annualPriceUsd <= 500000
+        && data.dailyRunLimit is int && data.dailyRunLimit >= 1 && data.dailyRunLimit <= 1000000
+        && data.arenaEnabled is bool
+        && data.webGroundingEnabled is bool
+        && data.ttsEnabled is bool
+        && data.allAppsEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwnerDoc(userId) || isOwnerAdmin());
+      allow list: if isOwnerAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwnerDoc(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().runsUsedToday == 0
+        && (
+          (isOwnerEmail() && incoming().role == 'owner' && incoming().plan == 'owner_unlimited' && incoming().dailyLimit == 999999)
+          ||
+          (!isOwnerEmail() && incoming().role == 'member' && incoming().plan == 'free' && incoming().dailyLimit == 5)
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwnerAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'dailyLimit', 'runsUsedToday', 'lastResetDate', 'role', 'updatedAt'])
+          )
+          ||
+          (
+            isOwnerDoc(userId)
+            && incoming().role == existing().role
+            && incoming().plan == existing().plan
+            && incoming().dailyLimit == existing().dailyLimit
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredEngine', 'updatedAt'])
+          )
+          ||
+          (
+            isOwnerDoc(userId)
+            && incoming().role == existing().role
+            && incoming().plan == existing().plan
+            && incoming().dailyLimit == existing().dailyLimit
+            && incoming().diff(existing()).affectedKeys().hasOnly(['runsUsedToday', 'lastResetDate', 'updatedAt'])
+            && incoming().lastResetDate == expectedPeriodResetDate(existing().plan)
+            && incoming().runsUsedToday <= existing().dailyLimit
+            && (
+              (
+                incoming().lastResetDate == existing().lastResetDate
+                && incoming().runsUsedToday >= existing().runsUsedToday + 1
+                && incoming().runsUsedToday <= existing().runsUsedToday + 4
+              )
+              ||
+              (
+                incoming().lastResetDate != existing().lastResetDate
+                && incoming().runsUsedToday >= 1
+                && incoming().runsUsedToday <= 4
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && incoming().id == conversationId
+        && incoming().messageCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && resource.data.userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().mode == existing().mode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'engine', 'updatedAt'])
+          ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'engine', 'messageCount', 'updatedAt'])
+            && incoming().messageCount >= existing().messageCount
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(conversationId) && resource.data.userId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.userId == request.auth.uid;
+
+        allow list: if isSignedIn()
+          && isValidId(conversationId)
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), conversationId)
+          && incoming().id == messageId
+          && exists(/databases/$(database)/documents/conversations/$(conversationId))
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.userId == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.userId == request.auth.uid;
+      }
+    }
+
+    match /toolRuns/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(runId)
+        && isValidToolRun(incoming())
+        && incoming().id == runId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(runId)
+        && isValidToolRun(incoming())
+        && resource.data.userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().appId == existing().appId
+        && incoming().engine == existing().engine
+        && incoming().promptSummary == existing().promptSummary
+        && incoming().output == existing().output
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['starred', 'title', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(runId) && resource.data.userId == request.auth.uid;
+    }
+
+    match /upgradeOrders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (resource.data.userId == request.auth.uid || isOwnerAdmin());
+      allow list: if isOwnerAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidUpgradeOrder(incoming())
+        && incoming().id == orderId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwnerAdmin()
+        && isValidId(orderId)
+        && isValidUpgradeOrder(incoming())
+        && existing().status == 'pending'
+        && incoming().status in ['approved', 'declined']
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().requestedPlan == existing().requestedPlan
+        && incoming().billingCycle == existing().billingCycle
+        && incoming().amountUsd == existing().amountUsd
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isOwnerAdmin() && isValidId(orderId);
+    }
+
+    match /plans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if true;
+
+      allow create: if isOwnerAdmin()
+        && isValidId(planId)
+        && isValidPricingPlan(incoming(), planId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwnerAdmin()
+        && isValidId(planId)
+        && isValidPricingPlan(incoming(), planId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'tagline', 'monthlyPriceUsd', 'annualPriceUsd',
+          'dailyRunLimit', 'arenaEnabled', 'webGroundingEnabled', 'ttsEnabled',
+          'allAppsEnabled', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Lattice AI Studio",
+  "description": "Unified multi-mode AI workspace and specialized app suite powered by Google Gemini with owner-free unlimited access and tiered user plans.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
